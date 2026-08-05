@@ -1,0 +1,15 @@
+/*
+ * overlay.css
+ * Applied to the host element in the light DOM.
+ * The toast itself lives in a shadow DOM (styles inlined in otp-overlay.js).
+ */
+
+#__otp_snatcher_host__ {
+  all: initial !important;
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 2147483647 !important;
+  pointer-events: none !important;
+  display: block !important;
+}
