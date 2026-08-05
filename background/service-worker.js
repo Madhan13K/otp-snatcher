@@ -1,24 +1,23 @@
 /**
- * service-worker.js  (v2 — Gmail API polling)
+ * service-worker.js  (v3 — historyId-based change detection)
  *
- * Flow:
- *  1. Popup calls chrome.identity.getAuthToken directly, sends SIGN_IN_TOKEN
- *  2. Service worker stores state in storage.local (survives restarts)
- *     and starts a chrome.alarms poll every ~10 seconds
- *  3. Alarm fires → poll Gmail API → extract OTP → toast + clipboard + badge
- *  4. Popup sends SIGN_OUT → revoke token + clear alarm + clear storage
+ * Instead of polling raw messages every 10s, we:
+ *  1. Store the Gmail historyId after each check
+ *  2. Every 30s, call history.list to see if anything changed
+ *  3. Only fetch full messages when the historyId advanced
+ *  4. This means zero processing 99% of the time (no new mail)
  */
 
 'use strict';
 
-const GMAIL_API    = 'https://www.googleapis.com/gmail/v1/users/me';
-const USERINFO_API = 'https://www.googleapis.com/oauth2/v2/userinfo';
-const ALARM_NAME   = 'pollGmail';
-const POLL_MINS    = 10 / 60;   // 10 seconds in minutes
-const SEEN_LIMIT   = 100;
+const GMAIL_API     = 'https://www.googleapis.com/gmail/v1/users/me';
+const USERINFO_API  = 'https://www.googleapis.com/oauth2/v2/userinfo';
+const ALARM_NAME    = 'pollGmail';
+const POLL_MINS     = 30 / 60;   // 30 seconds — only checks historyId, very cheap
+const SEEN_LIMIT    = 100;
 const OFFSCREEN_URL = chrome.runtime.getURL('offscreen/offscreen.html');
 
-// ── Auth helpers ──────────────────────────────────────────────────────────────
+// ── Auth ──────────────────────────────────────────────────────────────────────
 
 function getAuthToken(interactive) {
   return new Promise((resolve, reject) => {
@@ -33,144 +32,159 @@ function getAuthToken(interactive) {
 }
 
 async function getUserEmail(token) {
-  const res = await fetch(USERINFO_API, {
-    headers: { Authorization: 'Bearer ' + token },
-  });
+  const res = await fetch(USERINFO_API, { headers: { Authorization: 'Bearer ' + token } });
   if (!res.ok) return null;
-  const data = await res.json();
-  return data.email || null;
+  return (await res.json()).email || null;
 }
 
 async function revokeToken(token) {
-  await fetch('https://oauth2.googleapis.com/revoke?token=' + token, {
-    method: 'POST',
-  }).catch(() => {});
-  await new Promise((resolve) => {
-    chrome.identity.removeCachedAuthToken({ token }, resolve);
+  await fetch('https://oauth2.googleapis.com/revoke?token=' + token, { method: 'POST' }).catch(() => {});
+  await new Promise((resolve) => chrome.identity.removeCachedAuthToken({ token }, resolve));
+}
+
+// ── Gmail history-based change detection ──────────────────────────────────────
+
+/**
+ * Get the current profile historyId — a monotonically increasing counter
+ * Gmail increments whenever anything changes (new mail, read, label, etc).
+ * One tiny GET, ~200 bytes, no message content fetched.
+ */
+async function getProfileHistoryId(token) {
+  const res = await fetch(GMAIL_API + '/profile', {
+    headers: { Authorization: 'Bearer ' + token },
   });
-}
-
-// ── Gmail API ─────────────────────────────────────────────────────────────────
-
-async function listRecentMessages(token) {
-  // Use newer_than:10m so we never miss an email due to poll timing jitter.
-  // Deduplication via seenIds prevents re-processing old messages.
-  const query = encodeURIComponent('is:unread newer_than:10m');
-  const url   = GMAIL_API + '/messages?q=' + query + '&maxResults=10';
-  let res;
-  try {
-    res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
-  } catch (err) {
-    throw new Error('NETWORK_ERROR');
-  }
   if (res.status === 401) throw new Error('AUTH_EXPIRED');
-  if (res.status === 429) throw new Error('RATE_LIMITED');
-  if (!res.ok) throw new Error('API_ERROR_' + res.status);
+  if (!res.ok) throw new Error('PROFILE_ERROR_' + res.status);
   const data = await res.json();
-  const ids = (data.messages || []).map((m) => m.id);
-  console.log('[OTP Snatcher] poll: found', ids.length, 'messages in last 10m');
-  return ids;
+  return data.historyId;
 }
 
-async function getMessageMeta(token, id) {
-  // format=full gives us the entire body so we never miss an OTP that
-  // falls beyond the ~100-char snippet boundary.
-  const url = GMAIL_API + '/messages/' + id + '?format=full';
-  let res;
-  try {
-    res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
-  } catch {
-    throw new Error('NETWORK_ERROR');
+/**
+ * Fetch history records since lastHistoryId.
+ * Returns message IDs of newly arrived messages (INBOX + not sent by self).
+ */
+async function getNewMessageIds(token, lastHistoryId) {
+  const url = GMAIL_API + '/history?startHistoryId=' + lastHistoryId
+    + '&historyTypes=messageAdded&maxResults=20';
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+
+  // 404 means lastHistoryId is too old (expired) — do a full resync.
+  if (res.status === 404) throw new Error('HISTORY_EXPIRED');
+  if (res.status === 401) throw new Error('AUTH_EXPIRED');
+  if (!res.ok) throw new Error('HISTORY_ERROR_' + res.status);
+
+  const data = await res.json();
+  const records = data.history || [];
+  const ids = [];
+  for (const record of records) {
+    for (const added of (record.messagesAdded || [])) {
+      const msg = added.message;
+      // Only process INBOX messages (skip sent, drafts, spam).
+      if (msg && msg.labelIds && msg.labelIds.includes('INBOX')) {
+        ids.push(msg.id);
+      }
+    }
   }
-  if (!res.ok) throw new Error('META_ERROR_' + res.status);
+  return { ids, newHistoryId: data.historyId || lastHistoryId };
+}
+
+/**
+ * Full message fetch (format=full) with proper base64 padding fix
+ * and HTML stripping so OTP extraction works on clean text.
+ */
+async function getMessageFull(token, id) {
+  const res = await fetch(GMAIL_API + '/messages/' + id + '?format=full', {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  if (!res.ok) throw new Error('MSG_ERROR_' + res.status);
   const data = await res.json();
 
   const headers = (data.payload && data.payload.headers) || [];
   const subjectHeader = headers.find((h) => h.name.toLowerCase() === 'subject');
   const fromHeader    = headers.find((h) => h.name.toLowerCase() === 'from');
 
-  // Walk the MIME tree and collect all text/plain + text/html parts.
-  function extractParts(part) {
-    if (!part) return '';
-    let text = '';
-    if (part.mimeType === 'text/plain' || part.mimeType === 'text/html') {
-      const encoded = part.body && part.body.data;
-      if (encoded) {
-        try {
-          // Gmail uses URL-safe base64.
-          text += atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
-        } catch { /* ignore decode errors */ }
-      }
-    }
-    if (part.parts) {
-      for (const child of part.parts) text += extractParts(child);
-    }
-    return text;
-  }
-
-  const bodyText = extractParts(data.payload);
+  const bodyText = stripHtml(extractBodyText(data.payload));
 
   return {
     id,
     subject: (subjectHeader && subjectHeader.value) || '',
-    from:    parseSenderName((fromHeader && fromHeader.value) || ''),
+    from:    parseSenderName((fromHeader    && fromHeader.value)    || ''),
     snippet: data.snippet || '',
-    body: bodyText,
+    body:    bodyText,
   };
 }
 
-/**
- * Extract a friendly sender name from a From header.
- * "Oracle Human Resources <noreply@oracle.com>" → "Oracle Human Resources"
- * "noreply@github.com"                          → "github.com"
- */
+/** Recursively decode base64url MIME parts into plain text. */
+function extractBodyText(part) {
+  if (!part) return '';
+  let text = '';
+  if (part.mimeType === 'text/plain' || part.mimeType === 'text/html') {
+    const encoded = part.body && part.body.data;
+    if (encoded) {
+      try {
+        // Fix URL-safe base64 + restore missing padding (critical fix).
+        const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4;
+        const padded = pad ? b64 + '===='.slice(pad) : b64;
+        text += atob(padded);
+      } catch { /* ignore decode errors on malformed parts */ }
+    }
+  }
+  if (part.parts) {
+    for (const child of part.parts) text += extractBodyText(child);
+  }
+  return text;
+}
+
+/** Strip HTML tags and decode common entities to get searchable plain text. */
+function stripHtml(html) {
+  return html
+    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function parseSenderName(from) {
-  if (!from) return '';
-  // "Display Name <email@domain.com>"
+  if (!from) return 'Gmail';
   const named = from.match(/^([^<]+)<[^>]+>/);
   if (named) return named[1].trim().replace(/^["']|["']$/g, '').trim();
-  // Plain email address — use the domain as app name.
-  const email = from.match(/([a-zA-Z0-9._%+\-]+)@([a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
+  const email = from.match(/[^@]+@([a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
   if (email) {
-    // Strip common prefixes like "mail.", "noreply@", "no-reply@"
-    const domain = email[2].replace(/^(mail|smtp|send|email|notify|noreply|no-reply)\./i, '');
-    // Title-case the domain root (e.g. "github.com" → "Github")
+    const domain = email[1].replace(/^(mail|smtp|send|email|notify|noreply|no-reply)\./i, '');
     const root = domain.split('.')[0];
     return root.charAt(0).toUpperCase() + root.slice(1);
   }
-  return from.trim();
+  return from.trim() || 'Gmail';
 }
 
 // ── OTP extraction ────────────────────────────────────────────────────────────
 
 const OTP_PATTERNS = [
-  // "one-time pass code: 510108" or "one-time passcode: 510108"
   /\bone[- ]time\s+pass\s*code[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "one-time password: 510108"
   /\bone[- ]time\s+password[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "OTP: 510108"
   /\bOTP[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "verification code: 510108"
   /\bverification\s+code[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "your code is 510108" / "code: 510108"
   /\b(?:your\s+)?code[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "pass code: 510108" (two words)
   /\bpass\s+code[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "passcode: 510108"
   /\bpasscode[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "security code: 510108"
   /\bsecurity\s+code[\s\-:is]+([A-Z0-9]{4,8})\b/i,
-  // "PIN: 1234"
   /\bpin[\s\-:is]+([0-9]{4,8})\b/i,
-  // "enter 510108 to" / "use 510108"
   /\b(?:enter|use)\s+([A-Z0-9]{4,8})\b(?:\s+to\b)?/i,
-  // Standalone 4–8 digit block (last resort)
   /(?<![0-9])([0-9]{4,8})(?![0-9])/,
 ];
 
 function extractOTP(text) {
   if (!text) return null;
-  const s = text.replace(/\s+/g, ' ').slice(0, 2000);
+  // Increase limit to 10k to handle HTML-heavy emails after stripping.
+  const s = text.replace(/\s+/g, ' ').slice(0, 10_000);
   for (const re of OTP_PATTERNS) {
     const m = s.match(re);
     if (m && m[1] && /^[A-Z0-9]{4,8}$/i.test(m[1].trim())) {
@@ -183,16 +197,16 @@ function extractOTP(text) {
 // ── Seen-message deduplication ────────────────────────────────────────────────
 
 async function getSeenIds() {
-  const data = await chrome.storage.session.get('seenIds');
+  const data = await chrome.storage.local.get('seenIds');
   return data.seenIds || [];
 }
 
 async function markSeen(id) {
   const seen = await getSeenIds();
-  await chrome.storage.session.set({ seenIds: [...seen, id].slice(-SEEN_LIMIT) });
+  await chrome.storage.local.set({ seenIds: [...seen, id].slice(-SEEN_LIMIT) });
 }
 
-// ── Clipboard via offscreen (Chrome 116+) ─────────────────────────────────────
+// ── Clipboard via offscreen ───────────────────────────────────────────────────
 
 async function writeClipboardViaOffscreen(text) {
   if (typeof chrome.offscreen === 'undefined') return false;
@@ -216,14 +230,14 @@ async function writeClipboardViaOffscreen(text) {
   }
 }
 
-// ── Badge helpers ─────────────────────────────────────────────────────────────
+// ── Badge ─────────────────────────────────────────────────────────────────────
 
 function setBadge(text, color) {
   chrome.action.setBadgeText({ text: text || '' });
   if (color) chrome.action.setBadgeBackgroundColor({ color });
 }
 
-// ── Target tab helpers ────────────────────────────────────────────────────────
+// ── Target tab ────────────────────────────────────────────────────────────────
 
 async function getTargetTab() {
   const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -248,50 +262,41 @@ async function ensureOverlayInjected(tabId) {
     await chrome.scripting.insertCSS({ target: { tabId }, files: ['styles/overlay.css'] });
     return true;
   } catch (err) {
-    console.error('[OTP Snatcher] overlay inject failed for tab', tabId, err.message);
+    console.error('[OTP Snatcher] overlay inject failed:', err.message);
     return false;
   }
 }
 
-// ── Dispatch OTP ──────────────────────────────────────────────────────────────
+// ── Dispatch ──────────────────────────────────────────────────────────────────
 
 async function dispatchOTP(otp, appName, subject) {
   appName = appName || 'Gmail';
   subject = subject || '';
+  console.log('[OTP Snatcher] dispatching OTP:', otp, 'from:', appName);
 
-  console.log('[OTP Snatcher] OTP detected:', otp, 'from:', appName);
-
-  // Append to history (keep last 10).
   const { otpHistory } = await chrome.storage.session.get('otpHistory');
   const history = otpHistory || [];
   history.push({ otp, appName, subject, detectedAt: Date.now() });
   if (history.length > 10) history.shift();
 
   await chrome.storage.session.set({
-    lastOTP: otp,
-    lastAppName: appName,
-    lastSubject: subject,
-    lastDetectedAt: Date.now(),
-    lastError: null,
-    otpHistory: history,
+    lastOTP: otp, lastAppName: appName,
+    lastSubject: subject, lastDetectedAt: Date.now(),
+    lastError: null, otpHistory: history,
   });
 
-  // Badge on icon — cleared when popup opens or after 60s.
-  setBadge('OTP', '#cba6f7');
+  setBadge('OTP', '#7c3aed');
   setTimeout(() => setBadge(''), 60_000);
 
   let clipboardWritten = await writeClipboardViaOffscreen(otp);
-  console.log('[OTP Snatcher] clipboard written via offscreen:', clipboardWritten);
 
   const target = await getTargetTab();
-  console.log('[OTP Snatcher] target tab:', target && target.id, target && target.url);
   if (!target) {
-    console.warn('[OTP Snatcher] no injectable tab found — OTP saved to popup only');
+    console.warn('[OTP Snatcher] no injectable tab — OTP in popup only');
     return;
   }
 
   const injected = await ensureOverlayInjected(target.id);
-  console.log('[OTP Snatcher] overlay injected:', injected);
   if (!injected) return;
 
   if (!clipboardWritten) {
@@ -300,67 +305,91 @@ async function dispatchOTP(otp, appName, subject) {
   }
 
   chrome.tabs.sendMessage(target.id, {
-    type: 'SHOW_OTP_TOAST',
-    otp,
-    appName,
-    subject,
-    clipboardWritten,
+    type: 'SHOW_OTP_TOAST', otp, appName, subject, clipboardWritten,
   }).catch(() => {});
 }
 
-// ── Poll function ─────────────────────────────────────────────────────────────
+// ── Main poll — historyId based ───────────────────────────────────────────────
 
 async function pollGmail() {
   let token;
   try {
     token = await getAuthToken(false);
-    console.log('[OTP Snatcher] poll: got token');
   } catch {
-    console.log('[OTP Snatcher] poll: no token — not signed in');
-    return;
+    return; // not signed in
   }
 
-  let messageIds;
+  let currentHistoryId;
   try {
-    messageIds = await listRecentMessages(token);
+    currentHistoryId = await getProfileHistoryId(token);
   } catch (err) {
-    console.error('[OTP Snatcher] poll: list error:', err.message);
     if (err.message === 'AUTH_EXPIRED') {
-      await new Promise((resolve) => chrome.identity.removeCachedAuthToken({ token }, resolve));
+      await new Promise((r) => chrome.identity.removeCachedAuthToken({ token }, r));
       try { await getAuthToken(false); } catch {
         await chrome.storage.local.set({ signedIn: false });
-        setBadge('!', '#f38ba8');
+        setBadge('!', '#f87171');
       }
     }
-    await chrome.storage.session.set({ lastError: err.message, lastErrorAt: Date.now() });
+    await chrome.storage.session.set({ lastError: err.message });
     return;
   }
 
-  if (!messageIds.length) {
-    console.log('[OTP Snatcher] poll: no recent messages');
+  const { lastHistoryId } = await chrome.storage.local.get('lastHistoryId');
+
+  // First run — just store the historyId, don't process old emails.
+  if (!lastHistoryId) {
+    console.log('[OTP Snatcher] first poll — storing historyId:', currentHistoryId);
+    await chrome.storage.local.set({ lastHistoryId: currentHistoryId });
     return;
   }
+
+  // Nothing changed since last check — skip entirely (zero API cost).
+  if (currentHistoryId === lastHistoryId) {
+    console.log('[OTP Snatcher] no change (historyId:', currentHistoryId, ')');
+    return;
+  }
+
+  console.log('[OTP Snatcher] historyId changed:', lastHistoryId, '→', currentHistoryId);
+
+  let newIds, newHistoryId;
+  try {
+    ({ ids: newIds, newHistoryId } = await getNewMessageIds(token, lastHistoryId));
+    await chrome.storage.local.set({ lastHistoryId: newHistoryId });
+  } catch (err) {
+    if (err.message === 'HISTORY_EXPIRED') {
+      // historyId too old — resync by storing current and waiting for next change.
+      await chrome.storage.local.set({ lastHistoryId: currentHistoryId });
+      console.warn('[OTP Snatcher] history expired — resynced historyId');
+    } else {
+      await chrome.storage.session.set({ lastError: err.message });
+    }
+    return;
+  }
+
+  console.log('[OTP Snatcher]', newIds.length, 'new INBOX messages');
+  if (!newIds.length) return;
 
   const seen = await getSeenIds();
-  const fresh = messageIds.filter((id) => !seen.includes(id));
-  console.log('[OTP Snatcher] poll:', messageIds.length, 'total,', fresh.length, 'fresh (unseen)');
-
+  const fresh = newIds.filter((id) => !seen.includes(id));
   if (!fresh.length) return;
 
   for (const id of fresh) {
-    await markSeen(id);
     let meta;
     try {
-      meta = await getMessageMeta(token, id);
-      console.log('[OTP Snatcher] checking message — subject:', meta.subject, '| snippet:', meta.snippet.slice(0, 80));
-      console.log('[OTP Snatcher] body preview:', meta.body.replace(/\s+/g, ' ').slice(0, 200));
+      meta = await getMessageFull(token, id);
+      console.log('[OTP Snatcher] subject:', meta.subject);
+      console.log('[OTP Snatcher] body snippet:', meta.body.slice(0, 300));
     } catch (err) {
-      console.error('[OTP Snatcher] getMessageMeta failed:', err.message);
+      console.error('[OTP Snatcher] message fetch failed:', err.message);
+      await markSeen(id); // mark seen to avoid retry loop
       continue;
     }
+    await markSeen(id);
+
     const combined = meta.subject + ' ' + meta.snippet + ' ' + meta.body;
     const otp = extractOTP(combined);
-    console.log('[OTP Snatcher] extractOTP result:', otp, '| searched in', combined.replace(/\s+/g, ' ').slice(0, 150));
+    console.log('[OTP Snatcher] extractOTP:', otp);
+
     if (otp) {
       await dispatchOTP(otp, meta.from, meta.subject);
       break;
@@ -368,7 +397,7 @@ async function pollGmail() {
   }
 }
 
-// ── Alarm listener ────────────────────────────────────────────────────────────
+// ── Alarm ─────────────────────────────────────────────────────────────────────
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) {
@@ -376,7 +405,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
-// ── Message listener ──────────────────────────────────────────────────────────
+// ── Messages ──────────────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
@@ -384,9 +413,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     (async () => {
       try {
         const email = await getUserEmail(message.token);
-        // Use storage.local so sign-in survives browser restarts.
         await chrome.storage.local.set({ signedIn: true, userEmail: email });
         await chrome.storage.session.set({ signedIn: true, userEmail: email });
+        // Clear lastHistoryId so first poll just baselines, doesn't replay old mail.
+        await chrome.storage.local.remove('lastHistoryId');
         chrome.alarms.create(ALARM_NAME, {
           delayInMinutes: POLL_MINS,
           periodInMinutes: POLL_MINS,
@@ -408,7 +438,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         await revokeToken(token);
       } catch { /* already gone */ }
       await chrome.alarms.clear(ALARM_NAME);
+      // Preserve seenIds in local storage across sign-out to prevent duplicate OTPs.
+      const { seenIds } = await chrome.storage.local.get('seenIds');
       await chrome.storage.local.clear();
+      await chrome.storage.local.set({ seenIds: seenIds || [] });
       await chrome.storage.session.clear();
       setBadge('');
       sendResponse({ success: true });
@@ -417,13 +450,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'GET_STATUS') {
-    // Merge local (persistent) + session (last OTP / errors).
     Promise.all([
       chrome.storage.local.get(['signedIn', 'userEmail']),
-      chrome.storage.session.get(['lastOTP', 'lastAppName', 'lastSubject', 'lastDetectedAt', 'lastError', 'lastErrorAt', 'otpHistory']),
-    ]).then(([local, session]) => {
-      sendResponse(Object.assign({}, local, session));
-    });
+      chrome.storage.session.get(['lastOTP', 'lastAppName', 'lastSubject', 'lastDetectedAt', 'lastError', 'otpHistory']),
+    ]).then(([local, session]) => sendResponse(Object.assign({}, local, session)));
     return true;
   }
 
@@ -433,10 +463,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 });
 
-// ── Restore alarm on browser startup ─────────────────────────────────────────
+// ── Startup ───────────────────────────────────────────────────────────────────
 
 chrome.runtime.onStartup.addListener(async () => {
-  // Restore session flags from local storage (survives restart).
   const { signedIn, userEmail } = await chrome.storage.local.get(['signedIn', 'userEmail']);
   if (signedIn) {
     await chrome.storage.session.set({ signedIn: true, userEmail });
@@ -444,5 +473,7 @@ chrome.runtime.onStartup.addListener(async () => {
       delayInMinutes: POLL_MINS,
       periodInMinutes: POLL_MINS,
     });
+    // Poll immediately on startup.
+    pollGmail().catch(() => {});
   }
 });
