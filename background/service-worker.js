@@ -409,6 +409,31 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
+  if (message.type === 'SIGN_IN') {
+    // Called from popup — getAuthToken must run here in the service worker,
+    // not in the popup, because Chrome closes the popup when the OAuth
+    // consent dialog opens, which would kill the popup's callback.
+    (async () => {
+      try {
+        const token = await getAuthToken(true);
+        const email = await getUserEmail(token);
+        await chrome.storage.local.set({ signedIn: true, userEmail: email });
+        await chrome.storage.session.set({ signedIn: true, userEmail: email });
+        await chrome.storage.local.remove('lastHistoryId');
+        chrome.alarms.create(ALARM_NAME, {
+          delayInMinutes: POLL_MINS,
+          periodInMinutes: POLL_MINS,
+        });
+        setBadge('');
+        pollGmail();
+        sendResponse({ success: true, email });
+      } catch (err) {
+        sendResponse({ success: false, error: err.message });
+      }
+    })();
+    return true;
+  }
+
   if (message.type === 'SIGN_IN_TOKEN') {
     (async () => {
       try {

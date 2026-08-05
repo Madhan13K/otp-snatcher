@@ -46,22 +46,17 @@ document.addEventListener('DOMContentLoaded', function () {
     setStatus('Signing in…', false);
     btnSignin.disabled = true;
 
-    chrome.identity.getAuthToken({ interactive: true }, function (token) {
-      if (chrome.runtime.lastError || !token) {
-        btnSignin.disabled = false;
-        var msg = (chrome.runtime.lastError && chrome.runtime.lastError.message) || 'Sign-in failed.';
+    // Send sign-in request to service worker which calls getAuthToken(interactive:true)
+    // from the background context — avoids the popup being closed by Chrome mid-auth.
+    chrome.runtime.sendMessage({ type: 'SIGN_IN' }, function (res) {
+      btnSignin.disabled = false;
+      if (res && res.success) {
+        render({ signedIn: true, userEmail: res.email });
+        setStatus('', false);
+      } else {
+        var msg = (res && res.error) || 'Sign-in failed.';
         setStatus(msg, true);
-        return;
       }
-      chrome.runtime.sendMessage({ type: 'SIGN_IN_TOKEN', token: token }, function (res) {
-        btnSignin.disabled = false;
-        if (res && res.success) {
-          render({ signedIn: true, userEmail: res.email });
-          setStatus('', false);
-        } else {
-          setStatus((res && res.error) || 'Sign-in failed.', true);
-        }
-      });
     });
   });
 
