@@ -5,269 +5,476 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OTP Snatcher</title>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      width: 320px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #1e1e2e;
-      color: #cdd6f4;
-      padding: 16px 18px 18px;
+      width: 360px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f0f17;
+      color: #e2e8f0;
+      min-height: 200px;
+      overflow: hidden;
     }
 
-    /* ── Header ── */
-    .header {
+    /* ── Gradient header band ── */
+    .top-bar {
+      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #0ea5e9 100%);
+      padding: 16px 18px 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .top-bar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at top right, rgba(255,255,255,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .top-bar-inner {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      position: relative;
+      z-index: 1;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .brand-icon {
+      width: 32px; height: 32px;
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(8px);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 10px;
+      color: rgba(255,255,255,0.65);
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+
+    /* Status pill */
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.9);
+      letter-spacing: 0.04em;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #4ade80;
+      animation: blink 2s ease-in-out infinite;
+    }
+    .status-dot.offline { background: #f87171; animation: none; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+    /* ── Body ── */
+    .body { padding: 16px 18px 18px; }
+
+    /* ── Sign-in view ── */
+    .signin-wrap {
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+    .signin-hero {
+      width: 56px; height: 56px;
+      background: linear-gradient(135deg, #7c3aed22, #4f46e522);
+      border: 1px solid #7c3aed44;
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      margin: 0 auto 12px;
+    }
+    .signin-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+    }
+    .signin-desc {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.65;
+      margin-bottom: 18px;
+      padding: 0 8px;
+    }
+    .btn-google {
+      width: 100%;
+      background: #fff;
+      color: #1e293b;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.15s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.05);
+    }
+    .btn-google:hover { background: #f1f5f9; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+    .btn-google:active { transform: translateY(0); }
+    .btn-google:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── Account row ── */
+    .account-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 10px;
+      padding: 9px 12px;
       margin-bottom: 14px;
     }
-    .header-icon  { font-size: 20px; }
-    .header-title { font-size: 15px; font-weight: 700; color: #cba6f7; }
-
-    /* ── Account bar ── */
-    .account-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: #181825;
-      border: 1px solid #45475a;
-      border-radius: 8px;
-      padding: 7px 12px;
-      margin-bottom: 12px;
-      font-size: 12px;
-    }
     .avatar {
-      width: 24px; height: 24px;
+      width: 30px; height: 30px;
       border-radius: 50%;
-      background: #cba6f7;
-      color: #1e1e2e;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff;
       display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 11px;
+      font-size: 12px; font-weight: 700;
       flex-shrink: 0;
     }
-    .account-email {
-      flex: 1; color: #a6adc8;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    .account-info { flex: 1; overflow: hidden; }
+    .account-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .poll-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: #a6e3a1; flex-shrink: 0;
-      animation: pulse 2s ease-in-out infinite;
+    .account-label {
+      font-size: 10px;
+      color: #475569;
+      margin-top: 1px;
     }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .btn-signout {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-signout:hover { background: #7f1d1d22; border-color: #f87171; color: #f87171; }
 
     /* ── OTP card ── */
-    .card {
-      background: #181825;
-      border: 1px solid #45475a;
-      border-radius: 10px;
-      padding: 12px 14px;
+    .otp-card {
+      background: linear-gradient(145deg, #1a1a2e, #16162a);
+      border: 1px solid #2d2d4e;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .otp-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #7c3aed, #4f46e5, #0ea5e9);
+    }
+    .otp-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       margin-bottom: 10px;
     }
-    .otp-app-row {
+    .app-chip {
       display: flex;
       align-items: center;
       gap: 6px;
-      margin-bottom: 4px;
-    }
-    .otp-app-badge {
-      background: #313244;
-      color: #cba6f7;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
+      background: #7c3aed18;
+      border: 1px solid #7c3aed33;
       border-radius: 20px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      max-width: 160px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .otp-meta-time {
-      font-size: 10px;
-      color: #585b70;
-      margin-left: auto;
-    }
-    .otp-subject {
+      padding: 3px 10px 3px 6px;
       font-size: 11px;
-      color: #6c7086;
-      margin-bottom: 8px;
+      font-weight: 600;
+      color: #a78bfa;
+      max-width: 180px;
+    }
+    .app-chip-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #7c3aed;
+      flex-shrink: 0;
+    }
+    .app-chip-name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .otp-value {
-      font-size: 32px;
+    .otp-time {
+      font-size: 10px;
+      color: #475569;
+      font-weight: 500;
+    }
+    .otp-subject-line {
+      font-size: 11px;
+      color: #475569;
+      margin-bottom: 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .otp-number {
+      font-size: 38px;
       font-weight: 700;
-      letter-spacing: 0.22em;
-      color: #cba6f7;
+      letter-spacing: 0.25em;
+      color: #e2e8f0;
       text-align: center;
+      font-variant-numeric: tabular-nums;
       user-select: all;
       cursor: text;
-      font-variant-numeric: tabular-nums;
-      padding: 4px 0 2px;
+      padding: 4px 0 8px;
+      background: linear-gradient(135deg, #e2e8f0, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
     }
-
-    /* ── Sign-in view ── */
-    .signin-view { text-align: center; padding: 6px 0 12px; }
-    .signin-view .hero { font-size: 30px; margin-bottom: 8px; }
-    .signin-view p {
-      font-size: 12px; color: #a6adc8;
-      line-height: 1.6; margin-bottom: 14px;
+    .otp-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
     }
+    .btn-copy-main {
+      flex: 1;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 0;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      box-shadow: 0 2px 8px rgba(124,58,237,0.35);
+    }
+    .btn-copy-main:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-copy-main:active { transform: translateY(0); }
+    .btn-copy-main:disabled { opacity: 0.4; cursor: not-allowed; transform: none; filter: none; box-shadow: none; }
 
     /* ── Empty state ── */
-    .empty {
-      text-align: center; color: #6c7086;
-      font-size: 12px; padding: 8px 0 12px; line-height: 1.6;
+    .empty-state {
+      text-align: center;
+      padding: 14px 0 10px;
+    }
+    .empty-icon {
+      font-size: 28px;
+      margin-bottom: 8px;
+      opacity: 0.5;
+    }
+    .empty-text {
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.6;
+    }
+    .empty-hint {
+      font-size: 10px;
+      color: #334155;
+      margin-top: 4px;
     }
 
     /* ── History ── */
-    .history-heading {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #585b70;
-      font-weight: 600;
-      margin-bottom: 6px;
-      margin-top: 2px;
-    }
-    .history-row {
+    .history-section { margin-top: 4px; }
+    .history-header {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      background: #181825;
-      border: 1px solid #313244;
-      border-radius: 7px;
-      margin-bottom: 5px;
-      font-size: 12px;
+      justify-content: space-between;
+      margin-bottom: 8px;
     }
-    .h-app {
-      color: #a6adc8;
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 11px;
-    }
-    .h-otp {
-      font-weight: 700;
-      color: #cba6f7;
-      letter-spacing: 0.1em;
-      font-variant-numeric: tabular-nums;
-      flex-shrink: 0;
-    }
-    .h-time {
+    .history-title {
       font-size: 10px;
-      color: #585b70;
-      flex-shrink: 0;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #475569;
     }
-    .h-copy {
-      background: #313244;
-      color: #cdd6f4;
-      border: none;
-      border-radius: 4px;
+    .history-count {
+      font-size: 10px;
+      color: #334155;
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 1px 7px;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #13131f;
+      border: 1px solid #1e1e35;
+      border-radius: 9px;
+      margin-bottom: 5px;
+      transition: border-color 0.15s;
+    }
+    .history-item:hover { border-color: #2d2d4e; }
+    .h-app-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    }
+    .h-app { font-size: 11px; color: #94a3b8; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .h-code { font-size: 13px; font-weight: 700; color: #a78bfa; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .h-time { font-size: 10px; color: #334155; flex-shrink: 0; }
+    .h-copy-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #64748b;
+      border-radius: 5px;
       padding: 3px 8px;
       font-size: 10px;
+      font-weight: 500;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background 0.15s;
+      transition: all 0.15s;
     }
-    .h-copy:hover { background: #45475a; }
+    .h-copy-btn:hover { background: #7c3aed22; border-color: #7c3aed55; color: #a78bfa; }
 
-    /* ── Buttons ── */
-    .btn {
-      width: 100%;
-      border: none; border-radius: 8px;
-      padding: 9px 0; font-size: 13px; font-weight: 700;
-      cursor: pointer; transition: background 0.15s;
-      letter-spacing: 0.02em;
+    /* ── Status bar ── */
+    .status-bar {
+      font-size: 11px;
+      text-align: center;
+      margin-top: 10px;
+      min-height: 16px;
+      color: #4ade80;
     }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-primary { background: #cba6f7; color: #1e1e2e; margin-bottom: 6px; }
-    .btn-primary:hover:not(:disabled) { background: #d0bcff; }
-    .btn-google {
-      background: #fff; color: #1e1e2e;
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-    }
-    .btn-google:hover { background: #f1f5f9; }
-    .btn-danger { background: #313244; color: #f38ba8; }
-    .btn-danger:hover { background: #45475a; }
+    .status-bar.error { color: #f87171; }
 
-    /* ── Status ── */
-    .status-line {
-      font-size: 11px; text-align: center;
-      margin-top: 7px; min-height: 15px; color: #a6e3a1;
+    /* ── Divider ── */
+    .divider {
+      height: 1px;
+      background: #1e1e35;
+      margin: 12px 0;
     }
-    .status-line.error { color: #f38ba8; }
-
-    /* ── Footer ── */
-    .footer { margin-top: 12px; font-size: 10px; color: #45475a; text-align: center; }
 
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
 
-  <div class="header">
-    <span class="header-icon">🔐</span>
-    <span class="header-title">OTP Snatcher</span>
-  </div>
-
-  <!-- ── Signed-out view ── -->
-  <div id="view-signout">
-    <div class="signin-view">
-      <div class="hero">📬</div>
-      <p>Sign in with Google to automatically fetch OTPs from your Gmail — no tab-switching needed.</p>
-      <button class="btn btn-google" id="btn-signin">
-        <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
-          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-        </svg>
-        Sign in with Google
-      </button>
-    </div>
-  </div>
-
-  <!-- ── Signed-in view ── -->
-  <div id="view-signin" hidden>
-
-    <div class="account-bar">
-      <div class="avatar" id="avatar-initials">?</div>
-      <span class="account-email" id="account-email">Loading…</span>
-      <div class="poll-dot" title="Polling every 10 seconds"></div>
-    </div>
-
-    <!-- Latest OTP card -->
-    <div id="otp-card" class="card" hidden>
-      <div class="otp-app-row">
-        <span class="otp-app-badge" id="otp-app"></span>
-        <span class="otp-meta-time" id="otp-meta"></span>
+  <!-- ── Top bar (always visible) ── -->
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand">
+        <div class="brand-icon">🔐</div>
+        <div>
+          <div class="brand-name">OTP Snatcher</div>
+          <div class="brand-sub">Gmail OTP · Auto-detect</div>
+        </div>
       </div>
-      <div class="otp-subject" id="otp-subject" hidden></div>
-      <div class="otp-value" id="otp-value"></div>
+      <div class="status-pill" id="status-pill">
+        <div class="status-dot offline" id="status-dot"></div>
+        <span id="status-pill-text">Offline</span>
+      </div>
     </div>
-
-    <div id="no-otp" class="empty">
-      Waiting for OTP emails…<br/>
-      <span style="font-size:10px">Checks every 10 seconds</span>
-    </div>
-
-    <button class="btn btn-primary" id="btn-copy" disabled>Copy OTP</button>
-
-    <!-- History -->
-    <div id="history-list" hidden></div>
-
-    <button class="btn btn-danger" id="btn-signout" style="margin-top:8px">Sign Out</button>
   </div>
 
-  <div class="status-line" id="status"></div>
-  <div class="footer">Fully local · Gmail API read-only · No data leaves your browser</div>
+  <div class="body">
+
+    <!-- ── Signed-out view ── -->
+    <div id="view-signout">
+      <div class="signin-wrap">
+        <div class="signin-hero">📬</div>
+        <div class="signin-title">Connect your Gmail</div>
+        <div class="signin-desc">
+          Automatically detect OTP codes from incoming emails and deliver them to your active tab — no tab-switching, no copy-paste.
+        </div>
+        <button class="btn-google" id="btn-signin">
+          <svg width="16" height="16" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          Continue with Google
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Signed-in view ── -->
+    <div id="view-signin" hidden>
+
+      <!-- Account row -->
+      <div class="account-row">
+        <div class="avatar" id="avatar-initials">?</div>
+        <div class="account-info">
+          <div class="account-name" id="account-email">Loading…</div>
+          <div class="account-label">Checking every 10 seconds</div>
+        </div>
+        <button class="btn-signout" id="btn-signout">Sign out</button>
+      </div>
+
+      <!-- Latest OTP -->
+      <div id="otp-card" class="otp-card" hidden>
+        <div class="otp-card-top">
+          <div class="app-chip">
+            <div class="app-chip-dot"></div>
+            <span class="app-chip-name" id="otp-app">Gmail</span>
+          </div>
+          <span class="otp-time" id="otp-meta"></span>
+        </div>
+        <div class="otp-subject-line" id="otp-subject" hidden></div>
+        <div class="otp-number" id="otp-value">------</div>
+        <div class="otp-actions">
+          <button class="btn-copy-main" id="btn-copy">Copy OTP</button>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div id="no-otp" class="empty-state">
+        <div class="empty-icon">📭</div>
+        <div class="empty-text">No OTP detected yet</div>
+        <div class="empty-hint">Waiting for incoming OTP emails…</div>
+      </div>
+
+      <!-- History -->
+      <div id="history-section" class="history-section" hidden>
+        <div class="divider"></div>
+        <div class="history-header">
+          <span class="history-title">Recent OTPs</span>
+          <span class="history-count" id="history-count">0</span>
+        </div>
+        <div id="history-list"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="status-bar" id="status"></div>
 
   <script src="popup.js"></script>
 </body>
