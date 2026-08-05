@@ -43,21 +43,11 @@ document.addEventListener('DOMContentLoaded', function () {
   // ── Sign in ─────────────────────────────────────────────────────────────────
 
   btnSignin.addEventListener('click', function () {
-    setStatus('Signing in…', false);
-    btnSignin.disabled = true;
-
-    // Send sign-in request to service worker which calls getAuthToken(interactive:true)
-    // from the background context — avoids the popup being closed by Chrome mid-auth.
-    chrome.runtime.sendMessage({ type: 'SIGN_IN' }, function (res) {
-      btnSignin.disabled = false;
-      if (res && res.success) {
-        render({ signedIn: true, userEmail: res.email });
-        setStatus('', false);
-      } else {
-        var msg = (res && res.error) || 'Sign-in failed.';
-        setStatus(msg, true);
-      }
-    });
+    // Open the dedicated sign-in page in a new tab.
+    // getAuthToken({ interactive:true }) only works reliably from a full
+    // extension page (not a popup which Chrome closes mid-OAuth).
+    chrome.tabs.create({ url: chrome.runtime.getURL('signin.html') });
+    window.close();
   });
 
   // ── Sign out ────────────────────────────────────────────────────────────────
