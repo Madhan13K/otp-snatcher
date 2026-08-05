@@ -5,34 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OTP Snatcher</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       width: 360px;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #0f0f17;
+      background: #0c0c14;
       color: #e2e8f0;
       min-height: 200px;
       overflow: hidden;
     }
 
-    /* ── Gradient header band ── */
-    .top-bar {
-      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #0ea5e9 100%);
-      padding: 16px 18px 14px;
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #6d28d9 0%, #4338ca 55%, #0ea5e9 100%);
+      padding: 14px 16px 12px;
+      border-radius: 0 0 20px 20px;
       position: relative;
       overflow: hidden;
     }
-    .top-bar::after {
+    .header::after {
       content: '';
       position: absolute;
       inset: 0;
-      background: radial-gradient(ellipse at top right, rgba(255,255,255,0.12) 0%, transparent 70%);
+      background: radial-gradient(ellipse at top right, rgba(255,255,255,0.1) 0%, transparent 65%);
       pointer-events: none;
     }
-    .top-bar-inner {
+    .header-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -42,28 +41,31 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
     }
     .brand-icon {
-      width: 32px; height: 32px;
-      background: rgba(255,255,255,0.15);
-      backdrop-filter: blur(8px);
-      border-radius: 9px;
+      width: 34px; height: 34px;
+      background: rgba(255,255,255,0.18);
+      backdrop-filter: blur(6px);
+      border-radius: 11px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 16px;
-      border: 1px solid rgba(255,255,255,0.2);
+      font-size: 17px;
+      border: 1px solid rgba(255,255,255,0.25);
+      flex-shrink: 0;
     }
     .brand-name {
       font-size: 15px;
       font-weight: 700;
       color: #fff;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
     }
     .brand-sub {
       font-size: 10px;
-      color: rgba(255,255,255,0.65);
+      color: rgba(255,255,255,0.6);
       font-weight: 400;
       letter-spacing: 0.02em;
+      margin-top: 1px;
     }
 
     /* Status pill */
@@ -71,39 +73,40 @@
       display: flex;
       align-items: center;
       gap: 5px;
-      background: rgba(255,255,255,0.12);
-      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(0,0,0,0.2);
+      border: 1px solid rgba(255,255,255,0.15);
       border-radius: 20px;
       padding: 4px 10px;
       font-size: 10px;
       font-weight: 600;
-      color: rgba(255,255,255,0.9);
+      color: rgba(255,255,255,0.85);
       letter-spacing: 0.04em;
+      flex-shrink: 0;
     }
     .status-dot {
       width: 6px; height: 6px;
       border-radius: 50%;
       background: #4ade80;
-      animation: blink 2s ease-in-out infinite;
+      animation: pulse 2s ease-in-out infinite;
     }
     .status-dot.offline { background: #f87171; animation: none; }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.35} }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
     /* ── Body ── */
-    .body { padding: 16px 18px 18px; }
+    .body { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
 
     /* ── Sign-in view ── */
     .signin-wrap {
       text-align: center;
-      padding: 8px 0 4px;
+      padding: 10px 4px 6px;
     }
     .signin-hero {
-      width: 56px; height: 56px;
-      background: linear-gradient(135deg, #7c3aed22, #4f46e522);
-      border: 1px solid #7c3aed44;
-      border-radius: 16px;
+      width: 58px; height: 58px;
+      background: linear-gradient(135deg, #6d28d922, #4338ca22);
+      border: 1px solid #6d28d933;
+      border-radius: 18px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 26px;
+      font-size: 28px;
       margin: 0 auto 12px;
     }
     .signin-title {
@@ -117,15 +120,15 @@
       color: #64748b;
       line-height: 1.65;
       margin-bottom: 18px;
-      padding: 0 8px;
+      padding: 0 6px;
     }
     .btn-google {
       width: 100%;
       background: #fff;
       color: #1e293b;
       border: none;
-      border-radius: 10px;
-      padding: 10px 16px;
+      border-radius: 12px;
+      padding: 11px 16px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -134,9 +137,9 @@
       justify-content: center;
       gap: 10px;
       transition: all 0.15s;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.05);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
     }
-    .btn-google:hover { background: #f1f5f9; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+    .btn-google:hover { background: #f1f5f9; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
     .btn-google:active { transform: translateY(0); }
     .btn-google:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
@@ -145,19 +148,18 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      background: #1a1a2e;
-      border: 1px solid #2d2d4e;
-      border-radius: 10px;
-      padding: 9px 12px;
-      margin-bottom: 14px;
+      background: #161624;
+      border: 1px solid #252540;
+      border-radius: 14px;
+      padding: 10px 12px;
     }
     .avatar {
-      width: 30px; height: 30px;
+      width: 32px; height: 32px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      background: linear-gradient(135deg, #6d28d9, #4338ca);
       color: #fff;
       display: flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 700;
+      font-size: 13px; font-weight: 700;
       flex-shrink: 0;
     }
     .account-info { flex: 1; overflow: hidden; }
@@ -171,14 +173,14 @@
     }
     .account-label {
       font-size: 10px;
-      color: #475569;
+      color: #3f4f6e;
       margin-top: 1px;
     }
     .btn-signout {
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: #94a3b8;
-      border-radius: 7px;
+      background: transparent;
+      border: 1px solid #2a3550;
+      color: #64748b;
+      border-radius: 9px;
       padding: 4px 10px;
       font-size: 11px;
       font-weight: 500;
@@ -186,22 +188,14 @@
       transition: all 0.15s;
       flex-shrink: 0;
     }
-    .btn-signout:hover { background: #7f1d1d22; border-color: #f87171; color: #f87171; }
-    .btn-test {
-      width: 100%; border: 1px dashed #334155; background: transparent;
-      color: #475569; border-radius: 8px; padding: 7px 0;
-      font-size: 11px; font-weight: 500; cursor: pointer;
-      margin-top: 6px; transition: all 0.15s;
-    }
-    .btn-test:hover { border-color: #7c3aed55; color: #a78bfa; background: #7c3aed11; }
+    .btn-signout:hover { border-color: #ef4444; color: #ef4444; background: #ef444410; }
 
     /* ── OTP card ── */
     .otp-card {
-      background: linear-gradient(145deg, #1a1a2e, #16162a);
-      border: 1px solid #2d2d4e;
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 12px;
+      background: #161624;
+      border: 1px solid #252540;
+      border-radius: 18px;
+      padding: 14px 16px;
       position: relative;
       overflow: hidden;
     }
@@ -210,26 +204,27 @@
       position: absolute;
       top: 0; left: 0; right: 0;
       height: 2px;
-      background: linear-gradient(90deg, #7c3aed, #4f46e5, #0ea5e9);
+      background: linear-gradient(90deg, #6d28d9, #4338ca, #0ea5e9);
+      border-radius: 18px 18px 0 0;
     }
     .otp-card-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .app-chip {
       display: flex;
       align-items: center;
       gap: 6px;
-      background: #7c3aed18;
-      border: 1px solid #7c3aed33;
+      background: #6d28d915;
+      border: 1px solid #6d28d930;
       border-radius: 20px;
-      padding: 3px 10px 3px 6px;
+      padding: 3px 10px 3px 7px;
       font-size: 11px;
       font-weight: 600;
       color: #a78bfa;
-      max-width: 180px;
+      max-width: 200px;
     }
     .app-chip-dot {
       width: 6px; height: 6px;
@@ -237,169 +232,175 @@
       background: #7c3aed;
       flex-shrink: 0;
     }
-    .app-chip-name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    .app-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .otp-time {
       font-size: 10px;
-      color: #475569;
+      color: #3f4f6e;
       font-weight: 500;
     }
     .otp-subject-line {
       font-size: 11px;
       color: #475569;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
     .otp-number {
-      font-size: 38px;
+      font-size: 40px;
       font-weight: 700;
-      letter-spacing: 0.25em;
-      color: #e2e8f0;
+      letter-spacing: 0.22em;
       text-align: center;
       font-variant-numeric: tabular-nums;
       user-select: all;
       cursor: text;
-      padding: 4px 0 8px;
-      background: linear-gradient(135deg, #e2e8f0, #a78bfa);
+      padding: 6px 0 10px;
+      background: linear-gradient(135deg, #e2e8f0 30%, #a78bfa);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    .otp-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 4px;
+
+    /* countdown bar */
+    .otp-countdown {
+      height: 3px;
+      background: #1e1e35;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 12px;
     }
+    .otp-countdown-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #6d28d9, #a78bfa);
+      border-radius: 99px;
+      transition: width 1s linear;
+    }
+
     .btn-copy-main {
-      flex: 1;
-      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      width: 100%;
+      background: linear-gradient(135deg, #6d28d9, #4338ca);
       color: #fff;
       border: none;
-      border-radius: 9px;
-      padding: 9px 0;
+      border-radius: 12px;
+      padding: 10px 0;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s;
-      box-shadow: 0 2px 8px rgba(124,58,237,0.35);
+      box-shadow: 0 2px 12px rgba(109,40,217,0.4);
+      letter-spacing: 0.01em;
     }
-    .btn-copy-main:hover { filter: brightness(1.1); transform: translateY(-1px); }
-    .btn-copy-main:active { transform: translateY(0); }
-    .btn-copy-main:disabled { opacity: 0.4; cursor: not-allowed; transform: none; filter: none; box-shadow: none; }
+    .btn-copy-main:hover { filter: brightness(1.12); transform: translateY(-1px); box-shadow: 0 4px 18px rgba(109,40,217,0.5); }
+    .btn-copy-main:active { transform: translateY(0); filter: none; }
+    .btn-copy-main:disabled { opacity: 0.35; cursor: not-allowed; transform: none; filter: none; box-shadow: none; }
 
     /* ── Empty state ── */
     .empty-state {
       text-align: center;
-      padding: 14px 0 10px;
+      padding: 16px 0 10px;
+      background: #161624;
+      border: 1px solid #252540;
+      border-radius: 18px;
     }
-    .empty-icon {
-      font-size: 28px;
-      margin-bottom: 8px;
-      opacity: 0.5;
-    }
-    .empty-text {
-      font-size: 12px;
-      color: #475569;
-      line-height: 1.6;
-    }
-    .empty-hint {
-      font-size: 10px;
-      color: #334155;
-      margin-top: 4px;
-    }
+    .empty-icon { font-size: 28px; margin-bottom: 8px; opacity: 0.45; }
+    .empty-text { font-size: 12px; color: #475569; line-height: 1.6; }
+    .empty-hint { font-size: 10px; color: #2a3550; margin-top: 4px; }
 
     /* ── History ── */
-    .history-section { margin-top: 4px; }
+    .history-section { display: flex; flex-direction: column; gap: 6px; }
     .history-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
+      padding: 0 2px;
     }
     .history-title {
       font-size: 10px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #475569;
+      color: #3f4f6e;
     }
     .history-count {
       font-size: 10px;
-      color: #334155;
-      background: #1e293b;
-      border-radius: 10px;
-      padding: 1px 7px;
+      color: #2a3550;
+      background: #161624;
+      border: 1px solid #252540;
+      border-radius: 20px;
+      padding: 1px 8px;
     }
     .history-item {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 10px;
-      background: #13131f;
+      padding: 8px 12px;
+      background: #161624;
       border: 1px solid #1e1e35;
-      border-radius: 9px;
-      margin-bottom: 5px;
+      border-radius: 12px;
       transition: border-color 0.15s;
     }
-    .history-item:hover { border-color: #2d2d4e; }
+    .history-item:hover { border-color: #2d2d50; }
     .h-app-dot {
-      width: 8px; height: 8px;
+      width: 7px; height: 7px;
       border-radius: 50%;
       flex-shrink: 0;
-      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      background: linear-gradient(135deg, #6d28d9, #4338ca);
     }
     .h-app { font-size: 11px; color: #94a3b8; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .h-code { font-size: 13px; font-weight: 700; color: #a78bfa; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-    .h-time { font-size: 10px; color: #334155; flex-shrink: 0; }
+    .h-code { font-size: 13px; font-weight: 700; color: #a78bfa; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .h-time { font-size: 10px; color: #2a3550; flex-shrink: 0; }
     .h-copy-btn {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: #1a1a30;
+      border: 1px solid #252540;
       color: #64748b;
-      border-radius: 5px;
-      padding: 3px 8px;
+      border-radius: 8px;
+      padding: 3px 9px;
       font-size: 10px;
       font-weight: 500;
       cursor: pointer;
       flex-shrink: 0;
       transition: all 0.15s;
     }
-    .h-copy-btn:hover { background: #7c3aed22; border-color: #7c3aed55; color: #a78bfa; }
+    .h-copy-btn:hover { background: #6d28d920; border-color: #6d28d950; color: #a78bfa; }
+
+    /* ── Force check button ── */
+    .btn-test {
+      width: 100%;
+      border: 1px dashed #252540;
+      background: transparent;
+      color: #3f4f6e;
+      border-radius: 12px;
+      padding: 8px 0;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-test:hover { border-color: #6d28d940; color: #a78bfa; background: #6d28d910; }
+    .btn-test:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* ── Status bar ── */
     .status-bar {
       font-size: 11px;
       text-align: center;
-      margin-top: 10px;
-      min-height: 16px;
+      min-height: 14px;
       color: #4ade80;
+      padding: 0 14px 10px;
     }
     .status-bar.error { color: #f87171; }
-
-    /* ── Divider ── */
-    .divider {
-      height: 1px;
-      background: #1e1e35;
-      margin: 12px 0;
-    }
 
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
 
-  <!-- ── Top bar (always visible) ── -->
-  <div class="top-bar">
-    <div class="top-bar-inner">
+  <div class="header">
+    <div class="header-inner">
       <div class="brand">
         <div class="brand-icon">🔐</div>
         <div>
           <div class="brand-name">OTP Snatcher</div>
-          <div class="brand-sub">Gmail OTP · Auto-detect</div>
+          <div class="brand-sub">Gmail · Auto-detect</div>
         </div>
       </div>
       <div class="status-pill" id="status-pill">
@@ -411,13 +412,13 @@
 
   <div class="body">
 
-    <!-- ── Signed-out view ── -->
+    <!-- Signed-out view -->
     <div id="view-signout">
       <div class="signin-wrap">
         <div class="signin-hero">📬</div>
         <div class="signin-title">Connect your Gmail</div>
         <div class="signin-desc">
-          Automatically detect OTP codes from incoming emails and deliver them to your active tab — no tab-switching, no copy-paste.
+          Automatically detect OTP codes from incoming emails and copy them to your clipboard — no tab-switching needed.
         </div>
         <button class="btn-google" id="btn-signin">
           <svg width="16" height="16" viewBox="0 0 48 48">
@@ -431,20 +432,19 @@
       </div>
     </div>
 
-    <!-- ── Signed-in view ── -->
+    <!-- Signed-in view -->
     <div id="view-signin" hidden>
 
-      <!-- Account row -->
       <div class="account-row">
         <div class="avatar" id="avatar-initials">?</div>
         <div class="account-info">
           <div class="account-name" id="account-email">Loading…</div>
-          <div class="account-label">Checking every 10 seconds</div>
+          <div class="account-label">Checking every 30 seconds</div>
         </div>
         <button class="btn-signout" id="btn-signout">Sign out</button>
       </div>
 
-      <!-- Latest OTP -->
+      <!-- OTP card -->
       <div id="otp-card" class="otp-card" hidden>
         <div class="otp-card-top">
           <div class="app-chip">
@@ -455,9 +455,10 @@
         </div>
         <div class="otp-subject-line" id="otp-subject" hidden></div>
         <div class="otp-number" id="otp-value">------</div>
-        <div class="otp-actions">
-          <button class="btn-copy-main" id="btn-copy">Copy OTP</button>
+        <div class="otp-countdown">
+          <div class="otp-countdown-bar" id="otp-countdown-bar" style="width:100%"></div>
         </div>
+        <button class="btn-copy-main" id="btn-copy">Copy OTP</button>
       </div>
 
       <!-- Empty state -->
@@ -469,7 +470,6 @@
 
       <!-- History -->
       <div id="history-section" class="history-section" hidden>
-        <div class="divider"></div>
         <div class="history-header">
           <span class="history-title">Recent OTPs</span>
           <span class="history-count" id="history-count">0</span>

@@ -268,7 +268,12 @@
 
   // ── Message listener ──────────────────────────────────────────────────────
 
+  function isExtensionContextValid() {
+    try { return !!chrome.runtime?.id; } catch { return false; }
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (!isExtensionContextValid()) return false;
     if (message.type === 'PING') {
       sendResponse({ type: 'PONG' });
       return false;

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — OTP Snatcher</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #070710;
+      color: #e2e8f0;
+      padding: 60px 20px;
+    }
+    .container { max-width: 680px; margin: 0 auto; }
+    .back { display: inline-flex; align-items: center; gap: 6px; color: #a78bfa; text-decoration: none; font-size: 13px; margin-bottom: 40px; }
+    .back:hover { color: #c4b5fd; }
+    h1 { font-size: 32px; font-weight: 800; margin-bottom: 8px; color: #f1f5f9; }
+    .updated { font-size: 13px; color: #475569; margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 700; color: #e2e8f0; margin: 32px 0 10px; }
+    p, li { font-size: 15px; color: #94a3b8; line-height: 1.75; margin-bottom: 10px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    a { color: #a78bfa; text-decoration: none; }
+    a:hover { color: #c4b5fd; }
+    .highlight {
+      background: #161624;
+      border: 1px solid #252540;
+      border-left: 3px solid #6d28d9;
+      border-radius: 0 10px 10px 0;
+      padding: 14px 18px;
+      margin: 20px 0;
+    }
+    .highlight p { margin: 0; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back" href="index.html">← Back</a>
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: August 5, 2026</p>
+
+    <div class="highlight">
+      <p>OTP Snatcher processes all data locally in your browser. No email content, OTP codes, or personal information is ever sent to any external server operated by this extension.</p>
+    </div>
+
+    <h2>What data we access</h2>
+    <p>OTP Snatcher requests read-only access to your Gmail account via Google OAuth in order to:</p>
+    <ul>
+      <li>Detect newly arrived emails in your inbox</li>
+      <li>Fetch the full content of emails that appear to contain OTP codes, based on subject line keywords</li>
+      <li>Extract the OTP code from the email body</li>
+    </ul>
+
+    <h2>How data is used</h2>
+    <p>Email content is fetched directly from the Gmail API to your browser and processed locally to extract OTP codes. The extracted OTP is displayed in the extension popup and copied to your clipboard.</p>
+    <ul>
+      <li>No email content is stored beyond the current browser session</li>
+      <li>No OTP codes or email data are transmitted to any server</li>
+      <li>The only external network calls made are to Google's Gmail API and OAuth endpoints</li>
+    </ul>
+
+    <h2>Data storage</h2>
+    <p>The extension stores the following data locally in your browser only:</p>
+    <ul>
+      <li><strong>Chrome session storage</strong> — the most recently detected OTP and a short history (cleared when the browser closes)</li>
+      <li><strong>Chrome local storage</strong> — your sign-in state, email address, and a list of already-processed message IDs (to avoid duplicates)</li>
+    </ul>
+    <p>None of this data leaves your device.</p>
+
+    <h2>Google OAuth scopes</h2>
+    <p>The extension requests the following OAuth scopes:</p>
+    <ul>
+      <li><code>https://www.googleapis.com/auth/gmail.readonly</code> — read-only access to Gmail to detect and fetch OTP emails</li>
+      <li><code>https://www.googleapis.com/auth/userinfo.email</code> — to display your email address in the extension popup</li>
+    </ul>
+    <p>These scopes are used solely for the purpose described above and are not used for any other purpose.</p>
+
+    <h2>Third-party services</h2>
+    <p>The extension communicates only with Google APIs (gmail.googleapis.com, oauth2.googleapis.com). No other third-party services, analytics, or tracking tools are used.</p>
+
+    <h2>Children's privacy</h2>
+    <p>This extension is not directed at children under 13 and we do not knowingly collect data from children.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>If this policy changes materially, the updated date above will be changed. Continued use of the extension after changes constitutes acceptance of the updated policy.</p>
+
+    <h2>Contact</h2>
+    <p>For questions about this privacy policy, open an issue on <a href="https://github.com/Madhan13K/otp-snatcher">GitHub</a>.</p>
+  </div>
+</body>
+</html>

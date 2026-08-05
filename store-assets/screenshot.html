@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1280px; height: 800px; overflow: hidden;
+    background: #070710;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+    position: absolute;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, #6d28d930 0%, transparent 70%);
+    top: -100px; left: -100px;
+    pointer-events: none;
+  }
+  .blob2 {
+    position: absolute;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, #0ea5e920 0%, transparent 70%);
+    bottom: -100px; right: 100px;
+    pointer-events: none;
+  }
+
+  .layout {
+    display: flex;
+    align-items: center;
+    gap: 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── Left: headline copy ── */
+  .copy {
+    flex-shrink: 0;
+    width: 460px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #6d28d918;
+    border: 1px solid #6d28d940;
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #a78bfa;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 22px;
+  }
+  .badge-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #7c3aed;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  h1 {
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    color: #f1f5f9;
+    margin-bottom: 18px;
+  }
+  h1 span {
+    background: linear-gradient(135deg, #a78bfa, #60a5fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .sub {
+    font-size: 18px;
+    color: #64748b;
+    line-height: 1.6;
+    margin-bottom: 36px;
+    max-width: 400px;
+  }
+  .features {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .feature {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: #94a3b8;
+  }
+  .feature-icon {
+    width: 30px; height: 30px;
+    background: #161624;
+    border: 1px solid #252540;
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  /* ── Right: popup mockup ── */
+  .popup-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .popup-shadow {
+    position: absolute;
+    inset: -20px;
+    background: radial-gradient(ellipse at center, #6d28d930 0%, transparent 70%);
+    border-radius: 30px;
+    filter: blur(20px);
+  }
+  .popup {
+    width: 360px;
+    background: #0c0c14;
+    border-radius: 18px;
+    border: 1px solid #252540;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.8), 0 0 0 1px #ffffff08;
+  }
+
+  /* header */
+  .p-header {
+    background: linear-gradient(135deg, #6d28d9 0%, #4338ca 55%, #0ea5e9 100%);
+    padding: 14px 16px 12px;
+    border-radius: 0 0 20px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .p-brand { display: flex; align-items: center; gap: 10px; }
+  .p-icon {
+    width: 34px; height: 34px;
+    background: rgba(255,255,255,0.18);
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .p-brand-name { font-size: 15px; font-weight: 700; color: #fff; }
+  .p-brand-sub { font-size: 10px; color: rgba(255,255,255,0.6); margin-top: 1px; }
+  .p-pill {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 10px; font-weight: 600;
+    color: rgba(255,255,255,0.85);
+  }
+  .p-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #4ade80;
+  }
+
+  /* body */
+  .p-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* account row */
+  .p-account {
+    display: flex; align-items: center; gap: 10px;
+    background: #161624; border: 1px solid #252540;
+    border-radius: 14px; padding: 10px 12px;
+  }
+  .p-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, #6d28d9, #4338ca);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #fff;
+  }
+  .p-email { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+  .p-label { font-size: 10px; color: #3f4f6e; margin-top: 1px; }
+  .p-signout {
+    margin-left: auto;
+    background: transparent; border: 1px solid #2a3550;
+    color: #64748b; border-radius: 9px;
+    padding: 4px 10px; font-size: 11px; font-weight: 500;
+  }
+
+  /* otp card */
+  .p-card {
+    background: #161624; border: 1px solid #252540;
+    border-radius: 18px; padding: 14px 16px;
+    position: relative; overflow: hidden;
+  }
+  .p-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, #6d28d9, #4338ca, #0ea5e9);
+    border-radius: 18px 18px 0 0;
+  }
+  .p-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .p-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: #6d28d915; border: 1px solid #6d28d930;
+    border-radius: 20px; padding: 3px 10px 3px 7px;
+    font-size: 11px; font-weight: 600; color: #a78bfa;
+  }
+  .p-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; }
+  .p-time { font-size: 10px; color: #3f4f6e; }
+  .p-subject { font-size: 11px; color: #475569; margin-bottom: 8px; }
+  .p-otp {
+    font-size: 40px; font-weight: 700; letter-spacing: 0.22em;
+    text-align: center; padding: 6px 0 10px;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(135deg, #e2e8f0 30%, #a78bfa);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .p-countdown { height: 3px; background: #1e1e35; border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
+  .p-countdown-bar { height: 100%; width: 72%; background: linear-gradient(90deg, #6d28d9, #a78bfa); border-radius: 99px; }
+  .p-copy {
+    width: 100%; background: linear-gradient(135deg, #6d28d9, #4338ca);
+    color: #fff; border: none; border-radius: 12px;
+    padding: 10px 0; font-size: 13px; font-weight: 600;
+    box-shadow: 0 2px 12px rgba(109,40,217,0.4);
+  }
+
+  /* history */
+  .p-hist-hdr { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+  .p-hist-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #3f4f6e; }
+  .p-hist-count {
+    font-size: 10px; color: #2a3550;
+    background: #161624; border: 1px solid #252540;
+    border-radius: 20px; padding: 1px 8px;
+  }
+  .p-hist-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; background: #161624;
+    border: 1px solid #1e1e35; border-radius: 12px; margin-top: 6px;
+  }
+  .p-hi-dot { width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(135deg, #6d28d9, #4338ca); }
+  .p-hi-app { font-size: 11px; color: #94a3b8; flex: 1; }
+  .p-hi-code { font-size: 13px; font-weight: 700; color: #a78bfa; letter-spacing: 0.1em; }
+  .p-hi-time { font-size: 10px; color: #2a3550; }
+  .p-hi-copy {
+    background: #1a1a30; border: 1px solid #252540;
+    color: #64748b; border-radius: 8px;
+    padding: 3px 9px; font-size: 10px; font-weight: 500;
+  }
+
+  /* toast overlay on right side */
+  .toast-wrap {
+    position: absolute;
+    bottom: 60px; right: -130px;
+    width: 300px;
+    z-index: 10;
+  }
+  .toast {
+    background: #1e1e2e; border: 1px solid #45475a;
+    border-radius: 14px; padding: 14px 18px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.7);
+  }
+  .toast-hdr { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #a6adc8; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-bottom: 4px; }
+  .toast-sub { font-size: 10px; color: #585b70; margin-bottom: 8px; }
+  .toast-otp { font-size: 30px; font-weight: 700; letter-spacing: 0.18em; color: #cba6f7; text-align: center; padding: 4px 0 8px; font-variant-numeric: tabular-nums; }
+  .toast-foot { display: flex; align-items: center; justify-content: space-between; }
+  .toast-status { font-size: 10px; color: #a6e3a1; }
+  .toast-btn { background: #cba6f7; color: #1e1e2e; border: none; border-radius: 6px; padding: 5px 14px; font-size: 12px; font-weight: 700; }
+
+  /* connector line from popup to toast */
+  .connector {
+    position: absolute;
+    bottom: 120px; right: 240px;
+    width: 100px; height: 2px;
+    background: linear-gradient(90deg, transparent, #6d28d950);
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="blob1"></div>
+  <div class="blob2"></div>
+
+  <div class="layout">
+    <!-- Copy -->
+    <div class="copy">
+      <div class="badge"><div class="badge-dot"></div>Chrome Extension</div>
+      <h1>OTPs, <span>instantly</span> delivered</h1>
+      <p class="sub">Detects one-time codes from Gmail and copies them to your clipboard — before you even switch tabs.</p>
+      <div class="features">
+        <div class="feature"><div class="feature-icon">📬</div>Reads new OTP emails automatically</div>
+        <div class="feature"><div class="feature-icon">📋</div>Copies code to clipboard instantly</div>
+        <div class="feature"><div class="feature-icon">🔔</div>Toast notification on your active tab</div>
+        <div class="feature"><div class="feature-icon">🔒</div>All processing happens locally</div>
+      </div>
+    </div>
+
+    <!-- Popup mockup -->
+    <div class="popup-wrap">
+      <div class="popup-shadow"></div>
+      <div class="popup">
+        <div class="p-header">
+          <div class="p-brand">
+            <div class="p-icon">🔐</div>
+            <div>
+              <div class="p-brand-name">OTP Snatcher</div>
+              <div class="p-brand-sub">Gmail · Auto-detect</div>
+            </div>
+          </div>
+          <div class="p-pill"><div class="p-dot"></div>Active</div>
+        </div>
+        <div class="p-body">
+          <div class="p-account">
+            <div class="p-avatar">M</div>
+            <div>
+              <div class="p-email">madhan@gmail.com</div>
+              <div class="p-label">Checking every 30 seconds</div>
+            </div>
+            <button class="p-signout">Sign out</button>
+          </div>
+          <div class="p-card">
+            <div class="p-card-top">
+              <div class="p-chip"><div class="p-chip-dot"></div>Oracle</div>
+              <span class="p-time">3s ago</span>
+            </div>
+            <div class="p-subject">Your Oracle identity verification</div>
+            <div class="p-otp">198733</div>
+            <div class="p-countdown"><div class="p-countdown-bar"></div></div>
+            <button class="p-copy">Copy OTP</button>
+          </div>
+          <div>
+            <div class="p-hist-hdr">
+              <span class="p-hist-title">Recent OTPs</span>
+              <span class="p-hist-count">2</span>
+            </div>
+            <div class="p-hist-item">
+              <div class="p-hi-dot"></div>
+              <span class="p-hi-app">Oracle</span>
+              <span class="p-hi-code">918393</span>
+              <span class="p-hi-time">22s</span>
+              <button class="p-hi-copy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast overlay -->
+      <div class="toast-wrap">
+        <div class="toast">
+          <div class="toast-hdr">🔐 Oracle</div>
+          <div class="toast-sub">Your Oracle identity verification</div>
+          <div class="toast-otp">198733</div>
+          <div class="toast-foot">
+            <span class="toast-status">✓ Copied to clipboard</span>
+            <button class="toast-btn">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

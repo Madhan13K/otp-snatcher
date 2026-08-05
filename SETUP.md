@@ -1,34 +1,30 @@
-# OTP Snatcher — Google Cloud Setup Guide
+# OTP Snatcher — Developer Setup Guide
 
-Before the extension can fetch emails, you need a Google OAuth Client ID.
-This is a one-time setup that takes about 5 minutes.
+This guide is for developers who want to self-host the extension with their own Google OAuth credentials.
+
+**If you installed from the Chrome Web Store, no setup is needed — just install and sign in.**
 
 ---
 
 ## Step 1 — Get your Extension ID
 
-1. Open Chrome and go to: chrome://extensions
-2. Enable **Developer Mode** (top-right toggle if not already on)
-3. Click **Load unpacked** and select the `otp-snatcher/` folder
-4. Find "OTP Snatcher" in the list and copy the **ID** shown beneath the name
-   - It looks like: `abcdefghijklmnopabcdefghijklmnop`
-   - Keep this handy for Step 3
+1. Go to `chrome://extensions` and enable **Developer Mode**
+2. Click **Load unpacked** → select the `otp-snatcher/` folder
+3. Copy the **Extension ID** shown beneath the extension name
 
 ---
 
 ## Step 2 — Create a Google Cloud Project
 
-1. Go to: https://console.cloud.google.com/
-2. Click the project dropdown (top-left, next to "Google Cloud") → **New Project**
-3. Name it anything (e.g. "OTP Snatcher") → **Create**
-4. Make sure your new project is selected in the dropdown
+1. Go to [https://console.cloud.google.com/](https://console.cloud.google.com/)
+2. Create a new project (e.g. "OTP Snatcher")
 
 ---
 
 ## Step 3 — Enable the Gmail API
 
-1. In the left sidebar go to **APIs & Services** → **Library**
-2. Search for **Gmail API** → click it → click **Enable**
+1. Go to **APIs & Services** → **Library**
+2. Search for **Gmail API** → Enable it
 
 ---
 
@@ -36,18 +32,13 @@ This is a one-time setup that takes about 5 minutes.
 
 1. Go to **APIs & Services** → **OAuth consent screen**
 2. Choose **External** → **Create**
-3. Fill in:
-   - App name: `OTP Snatcher`
-   - User support email: your email
-   - Developer contact: your email
-4. Click **Save and Continue**
-5. On the **Scopes** step → click **Add or Remove Scopes**
-6. Search for `gmail.readonly` → check it → click **Update** → **Save and Continue**
-7. On the **Test users** step → click **Add Users** → add your Gmail address → **Save and Continue**
-8. Click **Back to Dashboard**
+3. Fill in App name, support email, and developer contact
+4. Add scope: `https://www.googleapis.com/auth/gmail.readonly`
+5. Add scope: `https://www.googleapis.com/auth/userinfo.email`
+6. Add your Gmail address as a **Test User**
 
-> Note: The app stays in "Testing" mode which is fine for personal use.
-> Only the test users you add can sign in.
+> For production/store publishing, submit the consent screen for Google verification.
+> This requires a privacy policy URL and takes several days to weeks.
 
 ---
 
@@ -56,46 +47,27 @@ This is a one-time setup that takes about 5 minutes.
 1. Go to **APIs & Services** → **Credentials**
 2. Click **+ Create Credentials** → **OAuth client ID**
 3. Application type: **Chrome Extension**
-4. Name: `OTP Snatcher`
-5. **Item ID**: paste your extension ID from Step 1
-6. Click **Create**
-7. A dialog shows your **Client ID** — copy it
-   - It looks like: `123456789-abcdefgh.apps.googleusercontent.com`
+4. **Item ID**: paste your Extension ID from Step 1
+5. Click **Create** and copy the **Client ID**
 
 ---
 
 ## Step 6 — Add the Client ID to the Extension
 
-1. Open `otp-snatcher/manifest.json` in any text editor
-2. Find this line:
-   ```
-   "client_id": "YOUR_CLIENT_ID.apps.googleusercontent.com",
-   ```
-3. Replace `YOUR_CLIENT_ID.apps.googleusercontent.com` with your actual Client ID
-4. Save the file
-
----
-
-## Step 7 — Reload the Extension
-
-1. Go back to chrome://extensions
-2. Find OTP Snatcher and click the **↺ refresh icon**
-3. Click the 🔐 extension icon in your toolbar
-4. Click **Sign in with Google**
-5. Select your Google account → Grant permission
-6. Done! The extension now polls your Gmail every 10 seconds for OTP emails
+1. Open `manifest.json`
+2. Replace the existing `client_id` value under `"oauth2"` with your Client ID
+3. Save and reload the extension in `chrome://extensions`
 
 ---
 
 ## Testing
 
-Send yourself an email with the subject or body containing text like:
+Send yourself an email with subject or body containing:
 - "Your OTP is 123456"
 - "Verification code: 789012"
-- "Use code 4521 to sign in"
+- "Your one-time passcode is 4521"
 
-Within 10 seconds, a toast will appear on your active tab with the OTP,
-and it will be copied to your clipboard automatically.
+Within 30 seconds a toast will appear on your active tab with the OTP copied to clipboard.
 
 ---
 
@@ -103,17 +75,9 @@ and it will be copied to your clipboard automatically.
 
 | Problem | Fix |
 |---|---|
-| "Sign-in failed" | Make sure Client ID is pasted correctly in manifest.json and extension was reloaded |
-| "Sign-in failed" with redirect error | Verify the extension ID in Google Cloud matches the one on chrome://extensions |
-| No toast appears | Make sure you added your email as a Test User in Step 4 |
-| Extension not loading | Check chrome://extensions for error details |
-| OTP not detected | The email must be received within the last 2 minutes and be unread |
-
----
-
-## Privacy
-
-- The extension only reads email subject lines and snippets (first ~100 characters)
-- No email content is stored or transmitted anywhere
-- The OAuth token stays in your browser's session storage (cleared on browser close)
-- All processing happens locally — nothing leaves your machine except the Gmail API call
+| "Sign-in failed" | Check Client ID is correct in manifest.json and extension was reloaded |
+| Redirect error on sign-in | Verify the extension ID in Google Cloud matches `chrome://extensions` |
+| "Access blocked" on sign-in | Your email is not added as a Test User, or the OAuth app needs Google verification |
+| No toast appears | Make sure you're on a regular webpage (not chrome:// pages) |
+| OTP not detected | Email must arrive after sign-in; the extension only processes new emails |
+| OTP disappears quickly | OTPs expire after 30 seconds — this is intentional for security |

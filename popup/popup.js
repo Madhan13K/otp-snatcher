@@ -24,13 +24,16 @@ document.addEventListener('DOMContentLoaded', function () {
   const historyCount  = document.getElementById('history-count');
   const statusLine    = document.getElementById('status');
   const btnTest       = document.getElementById('btn-test');
-  const statusPill    = document.getElementById('status-pill');
+  const otpCountdownBar = document.getElementById('otp-countdown-bar');
   const statusDot     = document.getElementById('status-dot');
   const statusPillTxt = document.getElementById('status-pill-text');
 
-  var currentOTP = null;
-  var detectedAt = null;
-  var metaTimer  = null;
+  var currentOTP  = null;
+  var detectedAt  = null;
+  var metaTimer   = null;
+  var expiryTimer = null;
+
+  var OTP_TTL_MS = 30000;
 
   chrome.runtime.sendMessage({ type: 'CLEAR_BADGE' });
 
@@ -39,6 +42,13 @@ document.addEventListener('DOMContentLoaded', function () {
   chrome.runtime.sendMessage({ type: 'GET_STATUS' }, function (data) {
     render(data || {});
   });
+
+  // Refresh every 2s so countdown bar stays smooth and expired OTPs disappear.
+  expiryTimer = setInterval(function () {
+    chrome.runtime.sendMessage({ type: 'GET_STATUS' }, function (data) {
+      if (data) render(data);
+    });
+  }, 2000);
 
   // ── Sign in ─────────────────────────────────────────────────────────────────
 
@@ -54,6 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   btnSignout.addEventListener('click', function () {
     btnSignout.disabled = true;
+    clearInterval(expiryTimer);
     chrome.runtime.sendMessage({ type: 'SIGN_OUT' }, function () {
       btnSignout.disabled = false;
       render({ signedIn: false });
@@ -103,20 +114,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function render(data) {
     if (!data || !data.signedIn) {
-      viewSignout.hidden = false;
-      viewSignin.hidden  = true;
+      if (viewSignout) viewSignout.hidden = false;
+      if (viewSignin)  viewSignin.hidden  = true;
       setPill(false);
       clearInterval(metaTimer);
       return;
     }
 
-    viewSignout.hidden = true;
-    viewSignin.hidden  = false;
+    if (viewSignout) viewSignout.hidden = true;
+    if (viewSignin)  viewSignin.hidden  = false;
     setPill(true);
 
     var email = data.userEmail || '';
-    accountEmail.textContent = email || 'Signed in';
-    avatarEl.textContent = email ? email[0].toUpperCase() : '?';
+    if (accountEmail) accountEmail.textContent = email || 'Signed in';
+    if (avatarEl)     avatarEl.textContent = email ? email[0].toUpperCase() : '?';
 
     if (data.lastError && !data.lastOTP) {
       setStatus('Error: ' + data.lastError, true);
@@ -126,18 +137,32 @@ document.addEventListener('DOMContentLoaded', function () {
       currentOTP = data.lastOTP;
       detectedAt = data.lastDetectedAt || Date.now();
 
-      otpCard.hidden    = false;
-      noOtp.hidden      = true;
-      btnCopy.disabled  = false;
+      // Treat OTP as expired if older than OTP_TTL_MS.
+      var age = Date.now() - detectedAt;
+      if (age > OTP_TTL_MS) {
+        currentOTP = null;
+        if (otpCard)  otpCard.hidden   = true;
+        if (noOtp)    noOtp.hidden     = false;
+        if (btnCopy)  btnCopy.disabled = true;
+        clearInterval(metaTimer);
+        renderHistory(data.otpHistory || []);
+        return;
+      }
 
-      otpValue.textContent  = data.lastOTP;
-      otpApp.textContent    = data.lastAppName || 'Gmail';
+      if (otpCard)   otpCard.hidden   = false;
+      if (noOtp)     noOtp.hidden     = true;
+      if (btnCopy)   btnCopy.disabled = false;
 
-      if (data.lastSubject) {
-        otpSubject.textContent = data.lastSubject;
-        otpSubject.hidden = false;
-      } else {
-        otpSubject.hidden = true;
+      if (otpValue)   otpValue.textContent = data.lastOTP;
+      if (otpApp)     otpApp.textContent   = data.lastAppName || 'Gmail';
+
+      if (otpSubject) {
+        if (data.lastSubject) {
+          otpSubject.textContent = data.lastSubject;
+          otpSubject.hidden = false;
+        } else {
+          otpSubject.hidden = true;
+        }
       }
 
       clearInterval(metaTimer);
@@ -145,9 +170,9 @@ document.addEventListener('DOMContentLoaded', function () {
       metaTimer = setInterval(updateMeta, 1000);
     } else {
       currentOTP = null;
-      otpCard.hidden   = true;
-      noOtp.hidden     = false;
-      btnCopy.disabled = true;
+      if (otpCard)  otpCard.hidden   = true;
+      if (noOtp)    noOtp.hidden     = false;
+      if (btnCopy)  btnCopy.disabled = true;
       clearInterval(metaTimer);
     }
 
@@ -155,15 +180,18 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function renderHistory(history) {
-    if (!history.length) {
-      historySection.hidden = true;
+    var fresh = (history || []).filter(function (e) {
+      return (Date.now() - e.detectedAt) < OTP_TTL_MS;
+    });
+    if (!fresh.length) {
+      if (historySection) historySection.hidden = true;
       return;
     }
-    historySection.hidden = false;
-    historyList.innerHTML = '';
-    historyCount.textContent = history.length;
+    if (historySection) historySection.hidden = false;
+    if (historyList) historyList.innerHTML = '';
+    if (historyCount) historyCount.textContent = fresh.length;
 
-    var recent = history.slice().reverse().slice(0, 5);
+    var recent = fresh.slice(0, 5);
     recent.forEach(function (item) {
       var elapsed = Math.round((Date.now() - item.detectedAt) / 1000);
       var row = document.createElement('div');
@@ -174,9 +202,10 @@ document.addEventListener('DOMContentLoaded', function () {
         '<span class="h-code">' + esc(item.otp) + '</span>' +
         '<span class="h-time">' + formatElapsed(elapsed) + '</span>' +
         '<button class="h-copy-btn" data-otp="' + esc(item.otp) + '">Copy</button>';
-      historyList.appendChild(row);
+      if (historyList) historyList.appendChild(row);
     });
 
+    if (!historyList) return;
     historyList.querySelectorAll('.h-copy-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var code = btn.getAttribute('data-otp');
@@ -189,12 +218,17 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function updateMeta() {
-    if (!detectedAt) return;
+    if (!detectedAt || !otpMeta) return;
     var elapsed = Math.round((Date.now() - detectedAt) / 1000);
     otpMeta.textContent = formatElapsed(elapsed) + ' ago';
+    if (otpCountdownBar) {
+      var pct = Math.max(0, 100 - (elapsed / (OTP_TTL_MS / 1000)) * 100);
+      otpCountdownBar.style.width = pct + '%';
+    }
   }
 
   function setPill(online) {
+    if (!statusDot || !statusPillTxt) return;
     if (online) {
       statusDot.classList.remove('offline');
       statusPillTxt.textContent = 'Active';
@@ -207,6 +241,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // ── Helpers ─────────────────────────────────────────────────────────────────
 
   function setStatus(msg, isError) {
+    if (!statusLine) return;
     statusLine.textContent = msg;
     statusLine.className = 'status-bar' + (isError ? ' error' : '');
   }
