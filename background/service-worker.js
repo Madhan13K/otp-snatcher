@@ -53,8 +53,10 @@ async function revokeToken(token) {
 // ── Gmail API ─────────────────────────────────────────────────────────────────
 
 async function listRecentMessages(token) {
-  const query = encodeURIComponent('is:unread newer_than:3m');
-  const url   = GMAIL_API + '/messages?q=' + query + '&maxResults=5';
+  // Use newer_than:10m so we never miss an email due to poll timing jitter.
+  // Deduplication via seenIds prevents re-processing old messages.
+  const query = encodeURIComponent('is:unread newer_than:10m');
+  const url   = GMAIL_API + '/messages?q=' + query + '&maxResults=10';
   let res;
   try {
     res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
@@ -65,7 +67,9 @@ async function listRecentMessages(token) {
   if (res.status === 429) throw new Error('RATE_LIMITED');
   if (!res.ok) throw new Error('API_ERROR_' + res.status);
   const data = await res.json();
-  return (data.messages || []).map((m) => m.id);
+  const ids = (data.messages || []).map((m) => m.id);
+  console.log('[OTP Snatcher] poll: found', ids.length, 'messages in last 10m');
+  return ids;
 }
 
 async function getMessageMeta(token, id) {
@@ -310,18 +314,19 @@ async function pollGmail() {
   let token;
   try {
     token = await getAuthToken(false);
+    console.log('[OTP Snatcher] poll: got token');
   } catch {
-    return; // Not signed in — alarm will keep firing until sign-out clears it.
+    console.log('[OTP Snatcher] poll: no token — not signed in');
+    return;
   }
 
   let messageIds;
   try {
     messageIds = await listRecentMessages(token);
   } catch (err) {
+    console.error('[OTP Snatcher] poll: list error:', err.message);
     if (err.message === 'AUTH_EXPIRED') {
-      // Remove stale token; next poll will get a fresh one silently.
       await new Promise((resolve) => chrome.identity.removeCachedAuthToken({ token }, resolve));
-      // Mark as signed-out if refresh also fails.
       try { await getAuthToken(false); } catch {
         await chrome.storage.local.set({ signedIn: false });
         setBadge('!', '#f38ba8');
@@ -331,10 +336,15 @@ async function pollGmail() {
     return;
   }
 
-  if (!messageIds.length) return;
+  if (!messageIds.length) {
+    console.log('[OTP Snatcher] poll: no recent messages');
+    return;
+  }
 
   const seen = await getSeenIds();
   const fresh = messageIds.filter((id) => !seen.includes(id));
+  console.log('[OTP Snatcher] poll:', messageIds.length, 'total,', fresh.length, 'fresh (unseen)');
+
   if (!fresh.length) return;
 
   for (const id of fresh) {
@@ -342,13 +352,18 @@ async function pollGmail() {
     let meta;
     try {
       meta = await getMessageMeta(token, id);
-    } catch {
+      console.log('[OTP Snatcher] checking message — subject:', meta.subject, '| snippet:', meta.snippet.slice(0, 80));
+      console.log('[OTP Snatcher] body preview:', meta.body.replace(/\s+/g, ' ').slice(0, 200));
+    } catch (err) {
+      console.error('[OTP Snatcher] getMessageMeta failed:', err.message);
       continue;
     }
-    const otp = extractOTP(meta.subject + ' ' + meta.snippet + ' ' + meta.body);
+    const combined = meta.subject + ' ' + meta.snippet + ' ' + meta.body;
+    const otp = extractOTP(combined);
+    console.log('[OTP Snatcher] extractOTP result:', otp, '| searched in', combined.replace(/\s+/g, ' ').slice(0, 150));
     if (otp) {
       await dispatchOTP(otp, meta.from, meta.subject);
-      break; // One OTP per poll cycle.
+      break;
     }
   }
 }
