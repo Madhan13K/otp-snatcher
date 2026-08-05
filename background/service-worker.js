@@ -457,7 +457,54 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === 'CLEAR_BADGE') {
+  if (message.type === 'FORCE_POLL') {
+    // Force a full scan of the last 30 minutes ignoring historyId and seenIds.
+    // Used for manual testing from the popup.
+    (async () => {
+      let token;
+      try { token = await getAuthToken(false); }
+      catch { sendResponse({ error: 'Not signed in' }); return; }
+
+      let res;
+      try {
+        res = await fetch(
+          GMAIL_API + '/messages?q=' + encodeURIComponent('is:unread newer_than:30m') + '&maxResults=10',
+          { headers: { Authorization: 'Bearer ' + token } }
+        );
+      } catch { sendResponse({ error: 'Network error' }); return; }
+
+      if (!res.ok) { sendResponse({ error: 'API error ' + res.status }); return; }
+
+      const data = await res.json();
+      const ids = (data.messages || []).map((m) => m.id);
+      console.log('[OTP Snatcher] FORCE_POLL: found', ids.length, 'messages');
+
+      if (!ids.length) { sendResponse({ error: 'No unread messages in last 30 min' }); return; }
+
+      for (const id of ids) {
+        let meta;
+        try {
+          meta = await getMessageFull(token, id);
+          console.log('[OTP Snatcher] FORCE subject:', meta.subject);
+          console.log('[OTP Snatcher] FORCE body:', meta.body.slice(0, 400));
+        } catch (err) { continue; }
+
+        const combined = meta.subject + ' ' + meta.snippet + ' ' + meta.body;
+        const otp = extractOTP(combined);
+        console.log('[OTP Snatcher] FORCE extractOTP:', otp);
+
+        if (otp) {
+          await dispatchOTP(otp, meta.from, meta.subject);
+          sendResponse({ success: true, otp, from: meta.from, subject: meta.subject });
+          return;
+        }
+      }
+      sendResponse({ error: 'No OTP found in ' + ids.length + ' messages. Check service worker console for body preview.' });
+    })();
+    return true;
+  }
+
+
     setBadge('');
     return false;
   }

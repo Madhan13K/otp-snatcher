@@ -187,6 +187,13 @@
       flex-shrink: 0;
     }
     .btn-signout:hover { background: #7f1d1d22; border-color: #f87171; color: #f87171; }
+    .btn-test {
+      width: 100%; border: 1px dashed #334155; background: transparent;
+      color: #475569; border-radius: 8px; padding: 7px 0;
+      font-size: 11px; font-weight: 500; cursor: pointer;
+      margin-top: 6px; transition: all 0.15s;
+    }
+    .btn-test:hover { border-color: #7c3aed55; color: #a78bfa; background: #7c3aed11; }
 
     /* ── OTP card ── */
     .otp-card {
@@ -469,6 +476,8 @@
         </div>
         <div id="history-list"></div>
       </div>
+
+      <button class="btn-test" id="btn-test">🔍 Force Check Now</button>
 
     </div>
 

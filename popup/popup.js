@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const historyList   = document.getElementById('history-list');
   const historyCount  = document.getElementById('history-count');
   const statusLine    = document.getElementById('status');
+  const btnTest       = document.getElementById('btn-test');
   const statusPill    = document.getElementById('status-pill');
   const statusDot     = document.getElementById('status-dot');
   const statusPillTxt = document.getElementById('status-pill-text');
@@ -72,6 +73,28 @@ document.addEventListener('DOMContentLoaded', function () {
       btnSignout.disabled = false;
       render({ signedIn: false });
       setStatus('', false);
+    });
+  });
+
+  // ── Force check ───────────────────────────────────────────────────────────
+
+  btnTest.addEventListener('click', function () {
+    btnTest.disabled = true;
+    btnTest.textContent = '⏳ Checking…';
+    setStatus('', false);
+    chrome.runtime.sendMessage({ type: 'FORCE_POLL' }, function (res) {
+      btnTest.disabled = false;
+      btnTest.textContent = '🔍 Force Check Now';
+      if (!res) {
+        setStatus('No response from service worker — reload extension', true);
+      } else if (res.success) {
+        setStatus('✓ Found OTP: ' + res.otp + ' from ' + res.from, false);
+        chrome.runtime.sendMessage({ type: 'GET_STATUS' }, function (data) {
+          render(data || {});
+        });
+      } else {
+        setStatus(res.error || 'No OTP found', true);
+      }
     });
   });
 
